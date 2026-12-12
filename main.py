@@ -35,6 +35,14 @@ def validate(line: str) -> None:
         raise ValueError(f"line is {len(line)} characters; limit is 140")
     if line != line.strip():
         raise ValueError("line must not have leading or trailing whitespace")
+    if "  " in line:
+        raise ValueError("line must not contain double spaces")
+    if any(ord(char) < 32 for char in line):
+        raise ValueError("line must not contain control characters")
+    # The gate reads the file as UTF-8 text; make sure the line survives
+    # an encode/decode round-trip unchanged before it is written.
+    if line.encode("utf-8").decode("utf-8") != line:
+        raise ValueError("line must round-trip through UTF-8 unchanged")
     lowered = line.lower()
     for marker in MOMENT_MARKERS:
         if marker not in lowered:
@@ -43,6 +51,13 @@ def validate(line: str) -> None:
         raise ValueError("line must keep the half-typed message setup")
     if PAYOFF_MARKER not in lowered:
         raise ValueError("line must keep its punchline payoff phrase")
+    # The twist has to land last: the payoff must close the line (bar
+    # the final full stop) and come after the half-typed setup, or the
+    # one-breath timing the judge rewards is lost.
+    if not lowered.rstrip(".").endswith(PAYOFF_MARKER):
+        raise ValueError("punchline payoff must end the line")
+    if lowered.index(SETUP_MARKER) > lowered.index(PAYOFF_MARKER):
+        raise ValueError("setup must come before the punchline payoff")
 
 
 def write_entry(line: str) -> str:
